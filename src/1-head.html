@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星帽小法師：糖霜魔法屋</title>
+<meta name="claude:search" content="經營開店加算數的遊戲，星帽小法師第十篇，春天試玩版。維維一家在糖霜城開甜點店：早上在花園收成、在廚房做點心，下午站在熱鬧的櫃台，客人排隊、有耐心條，一邊拿東西一邊用計算機算帳，晚上八點上屋頂看第一顆星星。算數分三級，對應國小五、六年級：多步驟、因數倍數、分數、小數、打折、比、速度。還有英文單字招呼、布置小鎮、三種忙碌程度。手機橫放、平板和電腦都能玩，會自動存檔。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root{--bg:#4a2f55;color-scheme:dark}
+  html{height:100%;background:var(--bg);overflow:hidden}
+  body{margin:0;height:100%;box-sizing:border-box;overflow:hidden;background:var(--bg);
+    padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+    display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  canvas{display:block;touch-action:none;outline:none}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="星帽小法師：糖霜魔法屋 遊戲畫面"></canvas>
+<script>
+(() => {
+'use strict';
+
+// ============================================================
+//  畫布與縮放：高度固定 720，寬度跟著視窗在 960～1560 之間變
+// ============================================================
+const OUT = '#3a2a4a';            // Q 版粗輪廓色（沿用前作）
+const FONT = '"Chiron GoRound TC","Microsoft JhengHei","PingFang TC","Noto Sans TC","Heiti TC","WenQuanYi Zen Hei",sans-serif';
+const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);   // 減少動態：不震動、不閃光
+// 圓圓的字體從 Google Fonts 拿；拿不到就用這台裝置的字體，不影響遊戲
+try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@900&display=swap'; document.head.appendChild(l); } catch (_) {}
+const cv = document.getElementById('game');
+let ctx = cv.getContext('2d');
+function withCtx(c, fn) { const old = ctx; ctx = c; try { return fn(c); } finally { ctx = old; } }
+const H = 720;
+let W = 1280, scale = 1, K = 1, T = 0, lowFx = false, upright = false;
+let save = { muted: false, musicOff: false };     // 聲音設定（音效程式會讀）
+const artCache = new Map();
+// 字體晚一點才到的話，存起來的圖（招牌上的字）要重畫
+try { document.fonts.addEventListener('loadingdone', () => artCache.clear()); } catch (_) {}
+function resize() {
+  const cs = getComputedStyle(document.body), dpr = window.devicePixelRatio || 1;
+  const aw = Math.max(50, document.body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), ah = Math.max(50, document.body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
+  W = Math.round(Math.max(960, Math.min(1560, aw / ah * H)) / 2) * 2; upright = aw / ah < 1;
+  scale = Math.min(aw / W, ah / H); const k = Math.min(scale * dpr, lowFx ? 0.8 : 1.6); if (Math.abs(k - K) > 0.01) artCache.clear(); K = k;
+  cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px'; cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+}
+// 把畫好的東西存成圖：原點在 (ox, oy)
+function sprite(key, w, h, ox, oy, fn, res = K) {
+  let s = artCache.get(key); if (!s) { const c = document.createElement('canvas'); c.width = Math.ceil(w * res); c.height = Math.ceil(h * res); const g = c.getContext('2d'); g.scale(res, res); g.translate(ox, oy); g.lineJoin = g.lineCap = 'round'; withCtx(g, fn); s = { c, w, h, ox, oy }; artCache.set(key, s); } return s;
+}
+const stamp = (s, x, y) => ctx.drawImage(s.c, x - s.ox, y - s.oy, s.w, s.h);
